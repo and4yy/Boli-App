@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 248 56" fill="none">
+  <rect x="2" y="4" width="48" height="48" rx="12" fill="#0B3C5D"/>
+  <rect x="13" y="13" width="26" height="30" rx="4" stroke="#F4EBDD" stroke-width="2.2"/>
+  <path d="M19 21H33" stroke="#1FB5B0" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M19 28H33" stroke="#F4EBDD" stroke-width="2.2" stroke-linecap="round"/>
+  <path d="M19 35H27" stroke="#8ADBCB" stroke-width="2.2" stroke-linecap="round"/>
+  <circle cx="32" cy="35" r="2.1" fill="#1FB5B0"/>
+  <text x="62" y="30" fill="#0B3C5D" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif" font-size="25" font-weight="800" letter-spacing="-0.03em">Boli</text>
+  <text x="62" y="45" fill="#1FB5B0" font-family="'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif" font-size="8.5" font-weight="700" letter-spacing="0.1em">SIMPLE BOOKS. CLEAR NUMBERS.</text>
+</svg>

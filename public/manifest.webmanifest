@@ -1,0 +1,29 @@
+{
+  "name": "Boli — SIMPLE BOOKS. CLEAR NUMBERS.",
+  "short_name": "Boli",
+  "description": "Simple books and clear numbers. Invoice and estimate management for up to two businesses.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F4EBDD",
+  "theme_color": "#0B3C5D",
+  "icons": [
+    {
+      "src": "/assets/boli-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

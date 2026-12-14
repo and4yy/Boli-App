@@ -1,0 +1,723 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function authEmailLower() {
+      return request.auth.token.email is string
+        ? request.auth.token.email.lower()
+        : '';
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id != '.'
+        && id != '..'
+        && id.matches('^[a-zA-Z0-9_@.+-]+$');
+    }
+
+    function isOptString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isReqString(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isWorkspaceOwner(workspaceId) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/workspaces/$(workspaceId))
+        && get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerUid == request.auth.uid;
+    }
+
+    function isActiveMember(workspaceId) {
+      return isSignedIn()
+        && authEmailLower() != ''
+        && exists(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(authEmailLower()))
+        && get(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(authEmailLower())).data.status == 'Active';
+    }
+
+    function isWorkspaceAdmin(workspaceId) {
+      return isWorkspaceOwner(workspaceId) || (
+        isActiveMember(workspaceId)
+        && get(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(authEmailLower())).data.role == 'Administrator'
+      );
+    }
+
+    function canAccessWorkspace(workspaceId) {
+      return isWorkspaceOwner(workspaceId) || isActiveMember(workspaceId);
+    }
+
+    function canRecordPayments(workspaceId) {
+      return isWorkspaceAdmin(workspaceId) || (
+        isActiveMember(workspaceId)
+        && get(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(authEmailLower())).data.can_record_payments == true
+      );
+    }
+
+    function isValidProfileSlot(data, uid, slotId) {
+      return data.keys().hasAll(['uid', 'slot', 'workspaceId', 'companyName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'slot', 'workspaceId', 'companyName', 'createdAt', 'updatedAt'])
+        && data.uid == uid
+        && (slotId == '1' || slotId == '2')
+        && data.slot is int
+        && ((slotId == '1' && data.slot == 1) || (slotId == '2' && data.slot == 2))
+        && isValidId(data.workspaceId)
+        && isReqString(data.companyName, 200)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSettings(s) {
+      return s is map
+        && s.keys().hasAll([
+          'company_name', 'registration_number', 'address', 'contact_number',
+          'country', 'default_currency', 'additional_currencies', 'email',
+          'website', 'tax_registration_number', 'slogan', 'bank_name',
+          'bank_account_name', 'bank_account_number', 'bank_branch',
+          'payment_instructions', 'tax_enabled', 'tax_label', 'tax_rate',
+          'invoice_prefix', 'invoice_start_number', 'estimate_prefix',
+          'estimate_start_number', 'default_invoice_terms',
+          'default_estimate_terms', 'logo_drive_file_id', 'logo_data_url',
+          'seal_data_url', 'default_share_mode', 'allow_duplicate_estimate_conversion',
+          'invoice_theme', 'estimate_theme', 'updated_at', 'updated_by'
+        ])
+        && s.keys().hasOnly([
+          'company_name', 'registration_number', 'address', 'contact_number',
+          'country', 'default_currency', 'additional_currencies', 'email',
+          'website', 'tax_registration_number', 'slogan', 'bank_name',
+          'bank_account_name', 'bank_account_number', 'bank_branch',
+          'payment_instructions', 'tax_enabled', 'tax_label', 'tax_rate',
+          'invoice_prefix', 'invoice_start_number', 'estimate_prefix',
+          'estimate_start_number', 'default_invoice_terms',
+          'default_estimate_terms', 'logo_drive_file_id', 'logo_data_url',
+          'seal_data_url', 'default_share_mode', 'allow_duplicate_estimate_conversion',
+          'invoice_theme', 'estimate_theme', 'updated_at', 'updated_by'
+        ])
+        && isReqString(s.company_name, 200)
+        && isOptString(s.registration_number, 100)
+        && isOptString(s.address, 500)
+        && isOptString(s.contact_number, 60)
+        && isOptString(s.country, 100)
+        && isReqString(s.default_currency, 12)
+        && s.additional_currencies is list && s.additional_currencies.size() <= 20
+        && isOptString(s.email, 200)
+        && isOptString(s.website, 200)
+        && isOptString(s.tax_registration_number, 100)
+        && isOptString(s.slogan, 200)
+        && isOptString(s.bank_name, 200)
+        && isOptString(s.bank_account_name, 200)
+        && isOptString(s.bank_account_number, 100)
+        && isOptString(s.bank_branch, 150)
+        && isOptString(s.payment_instructions, 2000)
+        && s.tax_enabled is bool
+        && isOptString(s.tax_label, 50)
+        && s.tax_rate is number && s.tax_rate >= 0 && s.tax_rate <= 100
+        && isReqString(s.invoice_prefix, 20)
+        && s.invoice_start_number is int && s.invoice_start_number >= 1
+        && isReqString(s.estimate_prefix, 20)
+        && s.estimate_start_number is int && s.estimate_start_number >= 1
+        && isOptString(s.default_invoice_terms, 4000)
+        && isOptString(s.default_estimate_terms, 4000)
+        && isOptString(s.logo_drive_file_id, 200)
+        && isOptString(s.logo_data_url, 450000)
+        && isOptString(s.seal_data_url, 300000)
+        && s.default_share_mode in ['private', 'anyoneWithLink']
+        && s.allow_duplicate_estimate_conversion is bool
+        && s.invoice_theme in ['classic-navy', 'emerald-ledger', 'modern-minimal', 'royal-burgundy', 'ocean-slate']
+        && s.estimate_theme in ['classic-navy', 'emerald-ledger', 'modern-minimal', 'royal-burgundy', 'ocean-slate']
+        && isOptString(s.updated_at, 64)
+        && isOptString(s.updated_by, 200);
+    }
+
+    function isValidWorkspace(data, workspaceId) {
+      return data.keys().hasAll(['workspaceId', 'ownerUid', 'ownerEmail', 'companyName', 'settings', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['workspaceId', 'ownerUid', 'ownerEmail', 'companyName', 'settings', 'createdAt', 'updatedAt'])
+        && data.workspaceId == workspaceId
+        && isReqString(data.ownerUid, 128)
+        && isReqString(data.ownerEmail, 200)
+        && isReqString(data.companyName, 200)
+        && isValidSettings(data.settings)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMember(data, memberEmail) {
+      return data.keys().hasAll([
+          'user_id', 'email', 'name', 'role', 'status',
+          'can_record_payments', 'created_at', 'updated_at', 'last_login',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'user_id', 'email', 'name', 'role', 'status',
+          'can_record_payments', 'created_at', 'updated_at', 'last_login',
+          'createdAt', 'updatedAt'
+        ])
+        && isReqString(data.user_id, 128)
+        && isReqString(data.email, 200)
+        && data.email == memberEmail
+        && isOptString(data.name, 200)
+        && data.role in ['Administrator', 'Staff']
+        && data.status in ['Active', 'Disabled']
+        && data.can_record_payments is bool
+        && isOptString(data.created_at, 64)
+        && isOptString(data.updated_at, 64)
+        && isOptString(data.last_login, 64)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomer(data, customerId) {
+      return data.keys().hasAll([
+          'customer_id', 'name', 'business_name', 'customer_type',
+          'default_currency', 'contact_number', 'whatsapp_number', 'email',
+          'address', 'registration_number', 'notes', 'created_at', 'updated_at',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'customer_id', 'name', 'business_name', 'customer_type',
+          'default_currency', 'contact_number', 'whatsapp_number', 'email',
+          'address', 'registration_number', 'notes', 'created_at', 'updated_at',
+          'createdAt', 'updatedAt'
+        ])
+        && data.customer_id == customerId
+        && isReqString(data.name, 200)
+        && isOptString(data.business_name, 200)
+        && isOptString(data.customer_type, 100)
+        && isOptString(data.default_currency, 12)
+        && isOptString(data.contact_number, 60)
+        && isOptString(data.whatsapp_number, 60)
+        && isOptString(data.email, 200)
+        && isOptString(data.address, 500)
+        && isOptString(data.registration_number, 100)
+        && isOptString(data.notes, 2000)
+        && isOptString(data.created_at, 64)
+        && isOptString(data.updated_at, 64)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProduct(data, productId) {
+      return data.keys().hasAll([
+          'product_id', 'code', 'name', 'description', 'unit', 'default_price',
+          'status', 'track_inventory', 'stock_qty', 'created_at', 'updated_at',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'product_id', 'code', 'name', 'description', 'unit', 'default_price',
+          'status', 'track_inventory', 'stock_qty', 'created_at', 'updated_at',
+          'createdAt', 'updatedAt'
+        ])
+        && data.product_id == productId
+        && isOptString(data.code, 64)
+        && isReqString(data.name, 200)
+        && isOptString(data.description, 2000)
+        && isOptString(data.unit, 50)
+        && data.default_price is number && data.default_price >= 0
+        && data.status in ['Active', 'Inactive']
+        && data.track_inventory is bool
+        && data.stock_qty is number
+        && isOptString(data.created_at, 64)
+        && isOptString(data.updated_at, 64)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInvoice(data, invoiceId) {
+      return data.keys().hasAll([
+          'invoice_id', 'invoice_number', 'invoice_date', 'due_date',
+          'customer_id', 'customer_name', 'customer_contact', 'customer_email',
+          'customer_address', 'customer_reg_no', 'reference_po', 'currency',
+          'subtotal', 'overall_discount', 'tax_enabled', 'tax_rate', 'tax_amount',
+          'additional_charges', 'grand_total', 'amount_paid', 'balance_due',
+          'payment_status', 'notes', 'terms', 'source_estimate_id',
+          'source_estimate_number', 'pdf_drive_file_id', 'pdf_drive_link',
+          'share_mode', 'archived', 'created_by', 'created_at', 'updated_at',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'invoice_id', 'invoice_number', 'invoice_date', 'due_date',
+          'customer_id', 'customer_name', 'customer_contact', 'customer_email',
+          'customer_address', 'customer_reg_no', 'reference_po', 'currency',
+          'subtotal', 'overall_discount', 'tax_enabled', 'tax_rate', 'tax_amount',
+          'additional_charges', 'grand_total', 'amount_paid', 'balance_due',
+          'payment_status', 'notes', 'terms', 'source_estimate_id',
+          'source_estimate_number', 'pdf_drive_file_id', 'pdf_drive_link',
+          'share_mode', 'archived', 'created_by', 'created_at', 'updated_at',
+          'createdAt', 'updatedAt'
+        ])
+        && data.invoice_id == invoiceId
+        && isReqString(data.invoice_number, 64)
+        && isReqString(data.invoice_date, 32)
+        && isOptString(data.due_date, 32)
+        && isOptString(data.customer_id, 128)
+        && isReqString(data.customer_name, 200)
+        && isOptString(data.customer_contact, 60)
+        && isOptString(data.customer_email, 200)
+        && isOptString(data.customer_address, 500)
+        && isOptString(data.customer_reg_no, 100)
+        && isOptString(data.reference_po, 100)
+        && isReqString(data.currency, 12)
+        && data.subtotal is number
+        && data.overall_discount is number
+        && data.tax_enabled is bool
+        && data.tax_rate is number
+        && data.tax_amount is number
+        && data.additional_charges is number
+        && data.grand_total is number
+        && data.amount_paid is number
+        && data.balance_due is number
+        && data.payment_status in ['Unpaid', 'Partially Paid', 'Paid', 'Overdue']
+        && isOptString(data.notes, 4000)
+        && isOptString(data.terms, 4000)
+        && isOptString(data.source_estimate_id, 128)
+        && isOptString(data.source_estimate_number, 64)
+        && isOptString(data.pdf_drive_file_id, 200)
+        && isOptString(data.pdf_drive_link, 500)
+        && data.share_mode in ['private', 'anyoneWithLink']
+        && data.archived is bool
+        && isOptString(data.created_by, 200)
+        && isOptString(data.created_at, 64)
+        && isOptString(data.updated_at, 64)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEstimate(data, estimateId) {
+      return data.keys().hasAll([
+          'estimate_id', 'estimate_number', 'estimate_date', 'valid_until',
+          'customer_id', 'customer_name', 'customer_contact', 'customer_email',
+          'customer_address', 'customer_reg_no', 'currency',
+          'subtotal', 'overall_discount', 'tax_enabled', 'tax_rate', 'tax_amount',
+          'additional_charges', 'grand_total', 'status', 'notes', 'terms',
+          'converted_invoice_id', 'converted_invoice_number',
+          'pdf_drive_file_id', 'pdf_drive_link', 'share_mode', 'archived',
+          'created_by', 'created_at', 'updated_at', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'estimate_id', 'estimate_number', 'estimate_date', 'valid_until',
+          'customer_id', 'customer_name', 'customer_contact', 'customer_email',
+          'customer_address', 'customer_reg_no', 'currency',
+          'subtotal', 'overall_discount', 'tax_enabled', 'tax_rate', 'tax_amount',
+          'additional_charges', 'grand_total', 'status', 'notes', 'terms',
+          'converted_invoice_id', 'converted_invoice_number',
+          'pdf_drive_file_id', 'pdf_drive_link', 'share_mode', 'archived',
+          'created_by', 'created_at', 'updated_at', 'createdAt', 'updatedAt'
+        ])
+        && data.estimate_id == estimateId
+        && isReqString(data.estimate_number, 64)
+        && isReqString(data.estimate_date, 32)
+        && isOptString(data.valid_until, 32)
+        && isOptString(data.customer_id, 128)
+        && isReqString(data.customer_name, 200)
+        && isOptString(data.customer_contact, 60)
+        && isOptString(data.customer_email, 200)
+        && isOptString(data.customer_address, 500)
+        && isOptString(data.customer_reg_no, 100)
+        && isReqString(data.currency, 12)
+        && data.subtotal is number
+        && data.overall_discount is number
+        && data.tax_enabled is bool
+        && data.tax_rate is number
+        && data.tax_amount is number
+        && data.additional_charges is number
+        && data.grand_total is number
+        && data.status in ['Draft', 'Sent', 'Accepted', 'Rejected', 'Expired', 'Converted to Invoice']
+        && isOptString(data.notes, 4000)
+        && isOptString(data.terms, 4000)
+        && isOptString(data.converted_invoice_id, 128)
+        && isOptString(data.converted_invoice_number, 64)
+        && isOptString(data.pdf_drive_file_id, 200)
+        && isOptString(data.pdf_drive_link, 500)
+        && data.share_mode in ['private', 'anyoneWithLink']
+        && data.archived is bool
+        && isOptString(data.created_by, 200)
+        && isOptString(data.created_at, 64)
+        && isOptString(data.updated_at, 64)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLineItem(data, itemId) {
+      return data.keys().hasAll([
+          'item_id', 'parent_id', 'line_order', 'product_id', 'description',
+          'quantity', 'unit', 'unit_price', 'discount', 'line_total',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'item_id', 'parent_id', 'line_order', 'product_id', 'description',
+          'quantity', 'unit', 'unit_price', 'discount', 'line_total',
+          'createdAt', 'updatedAt'
+        ])
+        && data.item_id == itemId
+        && isReqString(data.parent_id, 128)
+        && data.line_order is int && data.line_order >= 0
+        && isOptString(data.product_id, 128)
+        && isReqString(data.description, 1000)
+        && data.quantity is number && data.quantity >= 0
+        && isOptString(data.unit, 50)
+        && data.unit_price is number && data.unit_price >= 0
+        && data.discount is number && data.discount >= 0
+        && data.line_total is number
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPayment(data, paymentId) {
+      return data.keys().hasAll([
+          'payment_id', 'invoice_id', 'invoice_number', 'payment_date',
+          'amount', 'method', 'reference', 'notes', 'recorded_by',
+          'created_at', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'payment_id', 'invoice_id', 'invoice_number', 'payment_date',
+          'amount', 'method', 'reference', 'notes', 'recorded_by',
+          'created_at', 'createdAt'
+        ])
+        && data.payment_id == paymentId
+        && isReqString(data.invoice_id, 128)
+        && isOptString(data.invoice_number, 64)
+        && isReqString(data.payment_date, 32)
+        && data.amount is number && data.amount > 0
+        && data.method in ['Cash', 'Bank Transfer', 'Card', 'Other']
+        && isOptString(data.reference, 200)
+        && isOptString(data.notes, 2000)
+        && isReqString(data.recorded_by, 200)
+        && isOptString(data.created_at, 64)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCounter(data, counterKey) {
+      return data.keys().hasAll(['counter_key', 'prefix', 'year', 'last_number', 'updated_at', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['counter_key', 'prefix', 'year', 'last_number', 'updated_at', 'createdAt', 'updatedAt'])
+        && data.counter_key == counterKey
+        && isReqString(data.prefix, 20)
+        && data.year is int && data.year >= 2000 && data.year <= 2200
+        && data.last_number is int && data.last_number >= 0
+        && isOptString(data.updated_at, 64)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLog(data, logId) {
+      return data.keys().hasAll([
+          'log_id', 'timestamp', 'user_email', 'user_role', 'action',
+          'entity_type', 'entity_id', 'entity_number', 'details', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'log_id', 'timestamp', 'user_email', 'user_role', 'action',
+          'entity_type', 'entity_id', 'entity_number', 'details', 'createdAt'
+        ])
+        && data.log_id == logId
+        && isOptString(data.timestamp, 64)
+        && isOptString(data.user_email, 200)
+        && isOptString(data.user_role, 64)
+        && isReqString(data.action, 64)
+        && isReqString(data.entity_type, 64)
+        && isOptString(data.entity_id, 128)
+        && isOptString(data.entity_number, 64)
+        && isOptString(data.details, 2000)
+        && data.createdAt is timestamp;
+    }
+
+    // User profile slots (1 or 2) per signed-in user
+    match /users/{uid}/profiles/{slotId} {
+      allow get: if isSignedIn() && request.auth.uid == uid && (slotId == '1' || slotId == '2');
+      allow list: if isSignedIn() && request.auth.uid == uid;
+      allow create: if isSignedIn()
+        && request.auth.uid == uid
+        && (slotId == '1' || slotId == '2')
+        && isValidProfileSlot(incoming(), uid, slotId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && request.auth.uid == uid
+        && (slotId == '1' || slotId == '2')
+        && isValidProfileSlot(incoming(), uid, slotId)
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && request.resource.data.diff(existing()).affectedKeys().hasOnly(['workspaceId', 'companyName', 'updatedAt']);
+      allow delete: if isSignedIn() && request.auth.uid == uid && (slotId == '1' || slotId == '2');
+    }
+
+    // Company Workspaces
+    match /workspaces/{workspaceId} {
+      allow get: if isValidId(workspaceId) && canAccessWorkspace(workspaceId);
+      allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(workspaceId)
+        && isValidWorkspace(incoming(), workspaceId)
+        && incoming().ownerUid == request.auth.uid
+        && incoming().ownerEmail == authEmailLower()
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(workspaceId)
+        && isWorkspaceAdmin(workspaceId)
+        && isValidWorkspace(incoming(), workspaceId)
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().ownerEmail == existing().ownerEmail
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && request.resource.data.diff(existing()).affectedKeys().hasOnly(['companyName', 'settings', 'updatedAt']);
+      allow delete: if isValidId(workspaceId) && isWorkspaceOwner(workspaceId);
+
+      // Workspace team members (keyed by lowercase Google email)
+      match /members/{memberEmail} {
+        allow get: if isValidId(workspaceId) && isValidId(memberEmail) && canAccessWorkspace(workspaceId);
+        allow list: if isValidId(workspaceId) && canAccessWorkspace(workspaceId);
+        allow create: if isValidId(workspaceId)
+          && isValidId(memberEmail)
+          && isWorkspaceAdmin(workspaceId)
+          && isValidMember(incoming(), memberEmail)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(workspaceId)
+          && isValidId(memberEmail)
+          && isValidMember(incoming(), memberEmail)
+          && incoming().user_id == existing().user_id
+          && incoming().email == existing().email
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (isWorkspaceAdmin(workspaceId)
+              && request.resource.data.diff(existing()).affectedKeys().hasOnly([
+                'name', 'role', 'status', 'can_record_payments', 'updated_at', 'last_login', 'updatedAt'
+              ]))
+            || (canAccessWorkspace(workspaceId)
+              && authEmailLower() == memberEmail
+              && request.resource.data.diff(existing()).affectedKeys().hasOnly([
+                'name', 'last_login', 'updated_at', 'updatedAt'
+              ]))
+          );
+        allow delete: if isValidId(workspaceId) && isValidId(memberEmail) && isWorkspaceAdmin(workspaceId);
+      }
+
+      // Customers
+      match /customers/{customerId} {
+        allow get: if isValidId(workspaceId) && isValidId(customerId) && canAccessWorkspace(workspaceId);
+        allow list: if isValidId(workspaceId) && canAccessWorkspace(workspaceId);
+        allow create: if isValidId(workspaceId)
+          && isValidId(customerId)
+          && canAccessWorkspace(workspaceId)
+          && isValidCustomer(incoming(), customerId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(workspaceId)
+          && isValidId(customerId)
+          && canAccessWorkspace(workspaceId)
+          && isValidCustomer(incoming(), customerId)
+          && incoming().customer_id == existing().customer_id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && request.resource.data.diff(existing()).affectedKeys().hasOnly([
+            'name', 'business_name', 'customer_type', 'default_currency',
+            'contact_number', 'whatsapp_number', 'email', 'address',
+            'registration_number', 'notes', 'updated_at', 'updatedAt'
+          ]);
+        allow delete: if isValidId(workspaceId) && isValidId(customerId) && canAccessWorkspace(workspaceId);
+      }
+
+      // Products & Services
+      match /products/{productId} {
+        allow get: if isValidId(workspaceId) && isValidId(productId) && canAccessWorkspace(workspaceId);
+        allow list: if isValidId(workspaceId) && canAccessWorkspace(workspaceId);
+        allow create: if isValidId(workspaceId)
+          && isValidId(productId)
+          && canAccessWorkspace(workspaceId)
+          && isValidProduct(incoming(), productId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(workspaceId)
+          && isValidId(productId)
+          && canAccessWorkspace(workspaceId)
+          && isValidProduct(incoming(), productId)
+          && incoming().product_id == existing().product_id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && request.resource.data.diff(existing()).affectedKeys().hasOnly([
+            'code', 'name', 'description', 'unit', 'default_price',
+            'status', 'track_inventory', 'stock_qty', 'updated_at', 'updatedAt'
+          ]);
+        allow delete: if isValidId(workspaceId) && isValidId(productId) && canAccessWorkspace(workspaceId);
+      }
+
+      // Invoices
+      match /invoices/{invoiceId} {
+        allow get: if isValidId(workspaceId) && isValidId(invoiceId) && canAccessWorkspace(workspaceId);
+        allow list: if isValidId(workspaceId) && canAccessWorkspace(workspaceId);
+        allow create: if isValidId(workspaceId)
+          && isValidId(invoiceId)
+          && canAccessWorkspace(workspaceId)
+          && isValidInvoice(incoming(), invoiceId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(workspaceId)
+          && isValidId(invoiceId)
+          && canAccessWorkspace(workspaceId)
+          && isValidInvoice(incoming(), invoiceId)
+          && incoming().invoice_id == existing().invoice_id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && request.resource.data.diff(existing()).affectedKeys().hasOnly([
+            'invoice_number', 'invoice_date', 'due_date', 'customer_id',
+            'customer_name', 'customer_contact', 'customer_email',
+            'customer_address', 'customer_reg_no', 'reference_po', 'currency',
+            'subtotal', 'overall_discount', 'tax_enabled', 'tax_rate', 'tax_amount',
+            'additional_charges', 'grand_total', 'amount_paid', 'balance_due',
+            'payment_status', 'notes', 'terms', 'source_estimate_id',
+            'source_estimate_number', 'pdf_drive_file_id', 'pdf_drive_link',
+            'share_mode', 'archived', 'updated_at', 'updatedAt'
+          ]);
+        allow delete: if isValidId(workspaceId) && isValidId(invoiceId) && isWorkspaceAdmin(workspaceId);
+      }
+
+      // Invoice Line Items
+      match /invoiceItems/{itemId} {
+        allow get: if isValidId(workspaceId) && isValidId(itemId) && canAccessWorkspace(workspaceId);
+        allow list: if isValidId(workspaceId) && canAccessWorkspace(workspaceId);
+        allow create: if isValidId(workspaceId)
+          && isValidId(itemId)
+          && canAccessWorkspace(workspaceId)
+          && isValidLineItem(incoming(), itemId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(workspaceId)
+          && isValidId(itemId)
+          && canAccessWorkspace(workspaceId)
+          && isValidLineItem(incoming(), itemId)
+          && incoming().item_id == existing().item_id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && request.resource.data.diff(existing()).affectedKeys().hasOnly([
+            'parent_id', 'line_order', 'product_id', 'description',
+            'quantity', 'unit', 'unit_price', 'discount', 'line_total', 'updatedAt'
+          ]);
+        allow delete: if isValidId(workspaceId) && isValidId(itemId) && canAccessWorkspace(workspaceId);
+      }
+
+      // Invoice Payments
+      match /invoicePayments/{paymentId} {
+        allow get: if isValidId(workspaceId) && isValidId(paymentId) && canAccessWorkspace(workspaceId);
+        allow list: if isValidId(workspaceId) && canAccessWorkspace(workspaceId);
+        allow create: if isValidId(workspaceId)
+          && isValidId(paymentId)
+          && canRecordPayments(workspaceId)
+          && isValidPayment(incoming(), paymentId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(workspaceId) && isValidId(paymentId) && isWorkspaceAdmin(workspaceId);
+      }
+
+      // Estimates
+      match /estimates/{estimateId} {
+        allow get: if isValidId(workspaceId) && isValidId(estimateId) && canAccessWorkspace(workspaceId);
+        allow list: if isValidId(workspaceId) && canAccessWorkspace(workspaceId);
+        allow create: if isValidId(workspaceId)
+          && isValidId(estimateId)
+          && canAccessWorkspace(workspaceId)
+          && isValidEstimate(incoming(), estimateId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(workspaceId)
+          && isValidId(estimateId)
+          && canAccessWorkspace(workspaceId)
+          && isValidEstimate(incoming(), estimateId)
+          && incoming().estimate_id == existing().estimate_id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && request.resource.data.diff(existing()).affectedKeys().hasOnly([
+            'estimate_number', 'estimate_date', 'valid_until', 'customer_id',
+            'customer_name', 'customer_contact', 'customer_email',
+            'customer_address', 'customer_reg_no', 'currency',
+            'subtotal', 'overall_discount', 'tax_enabled', 'tax_rate', 'tax_amount',
+            'additional_charges', 'grand_total', 'status', 'notes', 'terms',
+            'converted_invoice_id', 'converted_invoice_number',
+            'pdf_drive_file_id', 'pdf_drive_link', 'share_mode', 'archived',
+            'updated_at', 'updatedAt'
+          ]);
+        allow delete: if isValidId(workspaceId) && isValidId(estimateId) && isWorkspaceAdmin(workspaceId);
+      }
+
+      // Estimate Line Items
+      match /estimateItems/{itemId} {
+        allow get: if isValidId(workspaceId) && isValidId(itemId) && canAccessWorkspace(workspaceId);
+        allow list: if isValidId(workspaceId) && canAccessWorkspace(workspaceId);
+        allow create: if isValidId(workspaceId)
+          && isValidId(itemId)
+          && canAccessWorkspace(workspaceId)
+          && isValidLineItem(incoming(), itemId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(workspaceId)
+          && isValidId(itemId)
+          && canAccessWorkspace(workspaceId)
+          && isValidLineItem(incoming(), itemId)
+          && incoming().item_id == existing().item_id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && request.resource.data.diff(existing()).affectedKeys().hasOnly([
+            'parent_id', 'line_order', 'product_id', 'description',
+            'quantity', 'unit', 'unit_price', 'discount', 'line_total', 'updatedAt'
+          ]);
+        allow delete: if isValidId(workspaceId) && isValidId(itemId) && canAccessWorkspace(workspaceId);
+      }
+
+      // Document Counters
+      match /counters/{counterKey} {
+        allow get: if isValidId(workspaceId) && isValidId(counterKey) && canAccessWorkspace(workspaceId);
+        allow list: if isValidId(workspaceId) && canAccessWorkspace(workspaceId);
+        allow create: if isValidId(workspaceId)
+          && isValidId(counterKey)
+          && canAccessWorkspace(workspaceId)
+          && isValidCounter(incoming(), counterKey)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(workspaceId)
+          && isValidId(counterKey)
+          && canAccessWorkspace(workspaceId)
+          && isValidCounter(incoming(), counterKey)
+          && incoming().counter_key == existing().counter_key
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().last_number >= existing().last_number
+          && request.resource.data.diff(existing()).affectedKeys().hasOnly([
+            'prefix', 'year', 'last_number', 'updated_at', 'updatedAt'
+          ]);
+        allow delete: if false;
+      }
+
+      // Append-Only Activity Logs
+      match /logs/{logId} {
+        allow get: if isValidId(workspaceId) && isValidId(logId) && canAccessWorkspace(workspaceId);
+        allow list: if isValidId(workspaceId) && canAccessWorkspace(workspaceId);
+        allow create: if isValidId(workspaceId)
+          && isValidId(logId)
+          && canAccessWorkspace(workspaceId)
+          && isValidLog(incoming(), logId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+
+    // Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

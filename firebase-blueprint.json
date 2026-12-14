@@ -1,0 +1,262 @@
+{
+  "entities": {
+    "UserProfileSlot": {
+      "title": "User Profile Slot",
+      "description": "Maps a signed-in user's business profile slot (1 or 2) to a Boli workspace.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Owner Firebase UID" },
+        "slot": { "type": "integer", "description": "Profile slot (1 or 2)" },
+        "workspaceId": { "type": "string", "description": "Firestore Workspace document ID" },
+        "companyName": { "type": "string", "description": "Display company name for switcher" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "slot", "workspaceId", "companyName", "createdAt", "updatedAt"]
+    },
+    "Workspace": {
+      "title": "Boli Company Workspace",
+      "description": "Isolated business ledger containing ownership metadata and CompanySettings.",
+      "type": "object",
+      "properties": {
+        "workspaceId": { "type": "string" },
+        "ownerUid": { "type": "string" },
+        "ownerEmail": { "type": "string", "format": "email" },
+        "companyName": { "type": "string" },
+        "settings": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workspaceId", "ownerUid", "ownerEmail", "companyName", "settings", "createdAt", "updatedAt"]
+    },
+    "WorkspaceMember": {
+      "title": "Workspace Member",
+      "description": "Authorized team member in a Boli workspace keyed by lowercase Google email.",
+      "type": "object",
+      "properties": {
+        "user_id": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "name": { "type": "string" },
+        "role": { "type": "string", "enum": ["Administrator", "Staff"] },
+        "status": { "type": "string", "enum": ["Active", "Disabled"] },
+        "can_record_payments": { "type": "boolean" },
+        "created_at": { "type": "string" },
+        "updated_at": { "type": "string" },
+        "last_login": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["user_id", "email", "name", "role", "status", "can_record_payments", "createdAt", "updatedAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Customer directory record within a workspace.",
+      "type": "object",
+      "properties": {
+        "customer_id": { "type": "string" },
+        "name": { "type": "string" },
+        "business_name": { "type": "string" },
+        "customer_type": { "type": "string" },
+        "default_currency": { "type": "string" },
+        "contact_number": { "type": "string" },
+        "whatsapp_number": { "type": "string" },
+        "email": { "type": "string" },
+        "address": { "type": "string" },
+        "registration_number": { "type": "string" },
+        "notes": { "type": "string" },
+        "created_at": { "type": "string" },
+        "updated_at": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["customer_id", "name", "createdAt", "updatedAt"]
+    },
+    "ProductService": {
+      "title": "Product or Service",
+      "description": "Catalogue item for quick selection in invoices and estimates.",
+      "type": "object",
+      "properties": {
+        "product_id": { "type": "string" },
+        "code": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "unit": { "type": "string" },
+        "default_price": { "type": "number" },
+        "status": { "type": "string", "enum": ["Active", "Inactive"] },
+        "track_inventory": { "type": "boolean" },
+        "stock_qty": { "type": "number" },
+        "created_at": { "type": "string" },
+        "updated_at": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["product_id", "name", "default_price", "status", "createdAt", "updatedAt"]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "Issued invoice header with totals and balance tracking.",
+      "type": "object",
+      "properties": {
+        "invoice_id": { "type": "string" },
+        "invoice_number": { "type": "string" },
+        "invoice_date": { "type": "string" },
+        "due_date": { "type": "string" },
+        "customer_id": { "type": "string" },
+        "customer_name": { "type": "string" },
+        "currency": { "type": "string" },
+        "grand_total": { "type": "number" },
+        "amount_paid": { "type": "number" },
+        "balance_due": { "type": "number" },
+        "payment_status": { "type": "string", "enum": ["Unpaid", "Partially Paid", "Paid", "Overdue"] },
+        "archived": { "type": "boolean" },
+        "created_by": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["invoice_id", "invoice_number", "customer_name", "currency", "grand_total", "payment_status", "createdAt", "updatedAt"]
+    },
+    "LineItem": {
+      "title": "Document Line Item",
+      "description": "Line item linked to an invoice or estimate.",
+      "type": "object",
+      "properties": {
+        "item_id": { "type": "string" },
+        "parent_id": { "type": "string" },
+        "line_order": { "type": "integer" },
+        "product_id": { "type": "string" },
+        "description": { "type": "string" },
+        "quantity": { "type": "number" },
+        "unit": { "type": "string" },
+        "unit_price": { "type": "number" },
+        "discount": { "type": "number" },
+        "line_total": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["item_id", "parent_id", "description", "quantity", "unit_price", "line_total", "createdAt", "updatedAt"]
+    },
+    "InvoicePayment": {
+      "title": "Invoice Payment",
+      "description": "Recorded partial or full payment against an invoice.",
+      "type": "object",
+      "properties": {
+        "payment_id": { "type": "string" },
+        "invoice_id": { "type": "string" },
+        "invoice_number": { "type": "string" },
+        "payment_date": { "type": "string" },
+        "amount": { "type": "number" },
+        "method": { "type": "string", "enum": ["Cash", "Bank Transfer", "Card", "Other"] },
+        "reference": { "type": "string" },
+        "notes": { "type": "string" },
+        "recorded_by": { "type": "string" },
+        "created_at": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["payment_id", "invoice_id", "amount", "method", "recorded_by", "createdAt"]
+    },
+    "Estimate": {
+      "title": "Estimate",
+      "description": "Issued quotation/estimate header.",
+      "type": "object",
+      "properties": {
+        "estimate_id": { "type": "string" },
+        "estimate_number": { "type": "string" },
+        "estimate_date": { "type": "string" },
+        "valid_until": { "type": "string" },
+        "customer_id": { "type": "string" },
+        "customer_name": { "type": "string" },
+        "currency": { "type": "string" },
+        "grand_total": { "type": "number" },
+        "status": { "type": "string", "enum": ["Draft", "Sent", "Accepted", "Rejected", "Expired", "Converted to Invoice"] },
+        "archived": { "type": "boolean" },
+        "created_by": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["estimate_id", "estimate_number", "customer_name", "currency", "grand_total", "status", "createdAt", "updatedAt"]
+    },
+    "DocumentCounter": {
+      "title": "Document Counter",
+      "description": "Sequential numbering counter for invoices and estimates.",
+      "type": "object",
+      "properties": {
+        "counter_key": { "type": "string" },
+        "prefix": { "type": "string" },
+        "year": { "type": "integer" },
+        "last_number": { "type": "integer" },
+        "updated_at": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["counter_key", "prefix", "year", "last_number", "createdAt", "updatedAt"]
+    },
+    "ActivityLog": {
+      "title": "Activity Log",
+      "description": "Append-only audit trail entry for workspace actions.",
+      "type": "object",
+      "properties": {
+        "log_id": { "type": "string" },
+        "timestamp": { "type": "string" },
+        "user_email": { "type": "string" },
+        "user_role": { "type": "string" },
+        "action": { "type": "string" },
+        "entity_type": { "type": "string" },
+        "entity_id": { "type": "string" },
+        "entity_number": { "type": "string" },
+        "details": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["log_id", "user_email", "action", "entity_type", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}/profiles/{slotId}": {
+      "schema": { "$ref": "#/entities/UserProfileSlot" },
+      "description": "User's business profile slots (1 or 2)."
+    },
+    "/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/Workspace" },
+      "description": "Company workspace settings and ownership record."
+    },
+    "/workspaces/{workspaceId}/members/{memberEmail}": {
+      "schema": { "$ref": "#/entities/WorkspaceMember" },
+      "description": "Authorized team members for a workspace."
+    },
+    "/workspaces/{workspaceId}/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Customer directory entries."
+    },
+    "/workspaces/{workspaceId}/products/{productId}": {
+      "schema": { "$ref": "#/entities/ProductService" },
+      "description": "Products and services catalogue."
+    },
+    "/workspaces/{workspaceId}/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/Invoice" },
+      "description": "Invoice headers."
+    },
+    "/workspaces/{workspaceId}/invoiceItems/{itemId}": {
+      "schema": { "$ref": "#/entities/LineItem" },
+      "description": "Invoice line items."
+    },
+    "/workspaces/{workspaceId}/invoicePayments/{paymentId}": {
+      "schema": { "$ref": "#/entities/InvoicePayment" },
+      "description": "Recorded invoice payments."
+    },
+    "/workspaces/{workspaceId}/estimates/{estimateId}": {
+      "schema": { "$ref": "#/entities/Estimate" },
+      "description": "Estimate headers."
+    },
+    "/workspaces/{workspaceId}/estimateItems/{itemId}": {
+      "schema": { "$ref": "#/entities/LineItem" },
+      "description": "Estimate line items."
+    },
+    "/workspaces/{workspaceId}/counters/{counterKey}": {
+      "schema": { "$ref": "#/entities/DocumentCounter" },
+      "description": "Sequential numbering counters."
+    },
+    "/workspaces/{workspaceId}/logs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Append-only workspace activity audit logs."
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Boli — Invoice \u0026 Estimate Management",
+  "description": "Mobile-first Invoice and Estimate Management application for small business. ",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
